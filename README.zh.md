@@ -42,6 +42,15 @@ uv run ast-macro examples/test.py
 uv run python -m ast_macro examples/test.py
 ```
 
+源到源翻译模式（只输出展开后的源码，不执行脚本）：
+
+```bash
+uv run ast-macro --translate examples/test.py
+uv run ast-macro --translate -o expanded.py examples/test.py
+```
+
+库接口等价于 `preprocess_source(...)` 与 `preprocess_path(...)`。翻译基于 `ast.unparse`，不会保留注释和原始格式（`@macro` 声明会保留，运行时变为抛错占位函数）。
+
 普通 `python examples/test.py` 也可直接运行：`@macro` 运行时会把宏函数替换为调用即抛 `MacroRuntimeError` 的占位函数，因此宏不会展开，正常代码不受影响；宏函数没有运行时语义，不能在运行时调用。
 
 ## 声明语法
@@ -156,9 +165,10 @@ uv run pyright
 - `SymbolTable`, `NameKind`：符号表上下文类型与作用域分类
 - `MacroTransformer(*, fuel=DEFAULT_FUEL, filename="<unknown>")`：作用域感知、递归展开的 AST 变换器
 - `preprocess_source(source, filename="<string>", *, fuel)`：纯静态展开，返回源码字符串（不执行任何用户代码）
+- `preprocess_path(path, *, fuel)`：读取文件（尊重 PEP 263 编码声明）并返回展开后的源码字符串
 - `run_code(source, filename, namespace, *, fuel)` / `run_path(path, namespace, *, fuel)`：静态展开后编译执行
 - `DEFAULT_FUEL`, `MacroFuelExhausted`, `MacroSyntaxError`, `MacroEvaluationError`, `MacroRuntimeError`
-- `main()`：CLI 入口（支持 `--fuel N`）
+- `main()`：CLI 入口（支持 `--fuel N`、`--translate/-t`、`-o/--output FILE`）
 
 ## 已知限制
 

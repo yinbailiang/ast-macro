@@ -42,6 +42,15 @@ uv run ast-macro examples/test.py
 uv run python -m ast_macro examples/test.py
 ```
 
+Source-to-source translation (emit expanded source without executing):
+
+```bash
+uv run ast-macro --translate examples/test.py
+uv run ast-macro --translate -o expanded.py examples/test.py
+```
+
+The library equivalents are `preprocess_source(...)` and `preprocess_path(...)`. Translation is based on `ast.unparse`, so comments and the original formatting are not preserved (`@macro` declarations are kept; at runtime they become error-raising stubs).
+
 Plain `python examples/test.py` also runs directly: at runtime `@macro` replaces each macro function with a stub that raises `MacroRuntimeError` when called, so macros are not expanded and normal code is unaffected. Macro functions have no runtime semantics and cannot be called at runtime.
 
 ## Declaration syntax
@@ -156,9 +165,10 @@ uv run pyright
 - `SymbolTable`, `NameKind`: symbol table context type and scope kinds
 - `MacroTransformer(*, fuel=DEFAULT_FUEL, filename="<unknown>")`: scope-aware, recursively expanding AST transformer
 - `preprocess_source(source, filename="<string>", *, fuel)`: pure static expansion returning the transformed source string (executes no user code)
+- `preprocess_path(path, *, fuel)`: read a file (respecting PEP 263 encoding declarations) and return the expanded source string
 - `run_code(source, filename, namespace, *, fuel)` / `run_path(path, namespace, *, fuel)`: statically expand, then compile and execute
 - `DEFAULT_FUEL`, `MacroFuelExhausted`, `MacroSyntaxError`, `MacroEvaluationError`, `MacroRuntimeError`
-- `main()`: CLI entry point (supports `--fuel N`)
+- `main()`: CLI entry point (supports `--fuel N`, `--translate/-t`, `-o/--output FILE`)
 
 ## Known limitations
 

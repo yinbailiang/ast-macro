@@ -62,3 +62,15 @@ def preprocess_source(
     )
     ast.fix_missing_locations(transformed)
     return ast.unparse(transformed) + "\n"
+
+
+def preprocess_path(
+    path: str | os.PathLike[str],
+    *,
+    fuel: int = DEFAULT_FUEL,
+) -> str:
+    """Read a file (respecting PEP 263 encoding declarations) and statically expand its macros."""
+    filename = os.fspath(path)
+    with tokenize.open(filename) as f:
+        source = f.read()
+    return preprocess_source(source, filename=filename, fuel=fuel)

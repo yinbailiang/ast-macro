@@ -8,7 +8,7 @@ from .errors import (
     MacroRuntimeError,
     MacroSyntaxError,
 )
-from .preprocessor import preprocess_source, run_code, run_path
+from .preprocessor import preprocess_path, preprocess_source, run_code, run_path
 from .symbols import NameKind, SymbolTable
 
 __all__ = [
@@ -22,6 +22,7 @@ __all__ = [
     "SymbolTable",
     "macro",
     "main",
+    "preprocess_path",
     "preprocess_source",
     "run_code",
     "run_path",

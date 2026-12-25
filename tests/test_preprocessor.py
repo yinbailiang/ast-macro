@@ -8,6 +8,7 @@ from ast_macro import (
     MacroFuelExhausted,
     MacroRuntimeError,
     main,
+    preprocess_path,
     preprocess_source,
     run_code,
     run_path,
@@ -69,6 +70,88 @@ class PreprocessorTest(unittest.TestCase):
             with contextlib.redirect_stdout(out):
                 run_path(path)
         self.assertEqual(out.getvalue().splitlines(), ["my: 1", "my: 2"])
+
+    def test_preprocess_path_returns_expanded_code(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            path = os.path.join(tmp, "demo.py")
+            with open(path, "w", encoding="utf-8") as f:
+                f.write(MACRO_SOURCE)
+            translated = preprocess_path(path)
+        lines = [line.strip() for line in translated.splitlines()]
+        self.assertIn("my_print('1')", lines)
+        self.assertIn("my_print('2')", lines)
+        self.assertNotIn("print('1')", lines)
+
+    def test_cli_translate_to_stdout(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            path = os.path.join(tmp, "demo.py")
+            with open(path, "w", encoding="utf-8") as f:
+                f.write(MACRO_SOURCE)
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                code = main(["--translate", path])
+        self.assertEqual(code, 0)
+        text = out.getvalue()
+        self.assertIn("my_print('1')", text)
+        self.assertNotIn("my: 1", text)  # the script was not executed
+
+    def test_cli_translate_to_file(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            src_path = os.path.join(tmp, "demo.py")
+            out_path = os.path.join(tmp, "expanded.py")
+            with open(src_path, "w", encoding="utf-8") as f:
+                f.write(MACRO_SOURCE)
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                code = main(["--translate", "-o", out_path, src_path])
+            self.assertEqual(code, 0)
+            self.assertEqual(out.getvalue(), "")
+            with open(out_path, encoding="utf-8") as f:
+                translated = f.read()
+            self.assertIn("my_print('1')", translated)
+            run_out = io.StringIO()
+            with contextlib.redirect_stdout(run_out):
+                run_path(out_path)
+        self.assertEqual(run_out.getvalue().splitlines(), ["my: 1", "my: 2"])
+
+    def test_cli_output_requires_translate(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            path = os.path.join(tmp, "demo.py")
+            out_path = os.path.join(tmp, "expanded.py")
+            with open(path, "w", encoding="utf-8") as f:
+                f.write(MACRO_SOURCE)
+            with contextlib.redirect_stderr(io.StringIO()):
+                with self.assertRaises(SystemExit) as context:
+                    main(["-o", out_path, path])
+        self.assertEqual(context.exception.code, 2)
+
+    def test_cli_translate_respects_fuel(self) -> None:
+        source = '''\
+import ast
+from ast_macro import macro
+
+
+@macro
+def wrap_all(node: ast.AST) -> ast.AST | None:
+    match node:
+        case ast.Call(args=args, keywords=keywords):
+            return ast.Call(
+                func=ast.Name(id="wrap", ctx=ast.Load()),
+                args=args,
+                keywords=keywords,
+            )
+        case _:
+            return None
+
+
+f(1)
+'''
+        with tempfile.TemporaryDirectory() as tmp:
+            path = os.path.join(tmp, "demo.py")
+            with open(path, "w", encoding="utf-8") as f:
+                f.write(source)
+            with self.assertRaises(MacroFuelExhausted):
+                main(["--translate", "--fuel", "5", path])
 
     def test_cli_runs_script(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
